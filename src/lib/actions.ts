@@ -40,11 +40,12 @@ import {
 // --- AUTH ACTIONS ---
 
 export async function loginAction(prevState: any, formData: FormData) {
-  const email = formData.get("email")?.toString().trim() || "";
+  const identifier =
+    (formData.get("identifier") || formData.get("email"))?.toString().trim() || "";
   const password = formData.get("password")?.toString() || "";
 
   // 1. Rate limiting check (5 attempts per 15 min)
-  const rateLimit = checkRateLimit(`login:${email || "anon"}`);
+  const rateLimit = checkRateLimit(`login:${identifier || "anon"}`);
   if (!rateLimit.allowed) {
     const minutesLeft = Math.ceil(rateLimit.resetInMs / 60000);
     return {
@@ -53,27 +54,34 @@ export async function loginAction(prevState: any, formData: FormData) {
   }
 
   // 2. Validate input
-  const validation = loginSchema.safeParse({ email, password });
+  const validation = loginSchema.safeParse({ identifier, password });
   if (!validation.success) {
     return { error: validation.error.errors[0]?.message || "Invalid credentials" };
   }
 
-  // 3. Check user (case-insensitive email)
+  // 3. Check user by email (case-insensitive) or phone number
+  const normalizedPhone = identifier.replace(/\s+/g, "");
   const user = await db.user.findFirst({
-    where: { email: { equals: email, mode: "insensitive" } },
+    where: {
+      OR: [
+        { email: { equals: identifier, mode: "insensitive" } },
+        { phoneNumber: identifier },
+        ...(normalizedPhone !== identifier ? [{ phoneNumber: normalizedPhone }] : []),
+      ],
+    },
   });
 
   if (!user || !user.isActive) {
-    return { error: "Invalid email or account is inactive." };
+    return { error: "Invalid email/phone number or account is inactive." };
   }
 
   const isValid = await verifyPassword(password, user.passwordHash);
   if (!isValid) {
-    return { error: "Invalid email or password." };
+    return { error: "Invalid email/phone number or password." };
   }
 
   // Reset rate limit on success
-  resetRateLimit(`login:${email}`);
+  resetRateLimit(`login:${identifier}`);
 
   // Create token & cookie
   const token = await createToken({

@@ -17,7 +17,7 @@ export default function LoginPage() {
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
 
   const handleManualLogin = async (e: React.FormEvent) => {
@@ -25,7 +25,7 @@ export default function LoginPage() {
     setErrorMessage(null);
 
     const formData = new FormData();
-    formData.append("email", email);
+    formData.append("identifier", identifier);
     formData.append("password", password);
 
     startTransition(async () => {
@@ -72,16 +72,16 @@ export default function LoginPage() {
           <form onSubmit={handleManualLogin} className="space-y-4">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                Email Address
+                Email Address or Phone Number
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
-                  type="email"
+                  type="text"
                   required
-                  placeholder="name@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com or +23480..."
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
                   className="w-full text-sm pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50/50"
                 />
               </div>
