@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SessionUser, ROLE_LABELS } from "@/types";
-import { DemoSwitcher } from "./DemoSwitcher";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { logoutAction } from "@/lib/actions";
 import { cn } from "@/lib/utils";
@@ -106,11 +105,6 @@ export function Navbar({ user }: NavbarProps) {
             </Link>
           </div>
 
-          {/* Quick Demo Switcher (Desktop) */}
-          <div className="hidden lg:block">
-            <DemoSwitcher currentRole={user.role} />
-          </div>
-
           {/* User Profile & Actions (Desktop) */}
           <div className="hidden md:flex items-center gap-3">
             {/* Notification Bell */}
@@ -142,12 +136,9 @@ export function Navbar({ user }: NavbarProps) {
             </form>
           </div>
 
-          {/* Mobile Right Controls: Notification Bell, Switcher & Hamburger */}
+          {/* Mobile Right Controls: Notification Bell & Hamburger */}
           <div className="flex items-center gap-1.5 md:hidden">
             <NotificationBell />
-            <div className="scale-90 origin-right">
-              <DemoSwitcher currentRole={user.role} />
-            </div>
             <button
               onClick={() => setShowMobileMenu(!showMobileMenu)}
               className="p-2 text-emerald-200 hover:text-white hover:bg-emerald-800/80 rounded-xl border border-emerald-700/60 transition-colors"

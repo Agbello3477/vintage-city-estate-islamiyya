@@ -1,17 +1,14 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { loginAction, quickDemoLogin } from "@/lib/actions";
+import { loginAction } from "@/lib/actions";
 import { Button } from "@/components/ui/Button";
 import {
-  ShieldCheck,
-  GraduationCap,
-  HeartHandshake,
   Lock,
   Mail,
-  Sparkles,
   ArrowRight,
   AlertCircle,
+  UserPlus,
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -44,19 +41,6 @@ export default function LoginPage() {
     });
   };
 
-  const handleQuickDemo = (role: "COMMITTEE" | "TEACHER" | "PARENT") => {
-    setErrorMessage(null);
-    startTransition(async () => {
-      try {
-        await quickDemoLogin(role);
-        toast.success(`Logged in as ${role}`);
-      } catch (err: any) {
-        setErrorMessage(err.message || "Demo login failed");
-        toast.error(err.message || "Demo login failed");
-      }
-    });
-  };
-
   return (
     <div className="min-h-screen bg-[#F8FAFC] islamic-pattern-bg flex flex-col justify-center py-12 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center space-y-2">
@@ -72,57 +56,11 @@ export default function LoginPage() {
           Madarasatul Islamiyya wa Tarbiyya
         </h2>
         <p className="text-xs text-slate-500 font-medium">
-          Sign in to your role dashboard (Super Admin, Teacher, or Parent)
+          Sign in to your account to access the portal
         </p>
       </div>
 
-      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-lg px-4">
-        {/* Quick Demo Switcher Cards */}
-        <div className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-950 text-white rounded-2xl p-5 shadow-glass border border-emerald-700/60 mb-6 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
-              <span>1-Click Demo Evaluation Sign-In</span>
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <button
-              type="button"
-              onClick={() => handleQuickDemo("COMMITTEE")}
-              disabled={isPending}
-              className="flex flex-col items-center justify-center p-3 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-600/50 text-center transition-all hover:scale-102"
-            >
-              <ShieldCheck className="w-5 h-5 text-amber-400 mb-1" />
-              <span className="text-xs font-bold text-white">Super Admin</span>
-              <span className="text-[10px] text-emerald-300">Alhaji Faruq</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleQuickDemo("TEACHER")}
-              disabled={isPending}
-              className="flex flex-col items-center justify-center p-3 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-600/50 text-center transition-all hover:scale-102"
-            >
-              <GraduationCap className="w-5 h-5 text-emerald-400 mb-1" />
-              <span className="text-xs font-bold text-white">Ustadh / Teacher</span>
-              <span className="text-[10px] text-emerald-300">Ustadh Ahmad</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleQuickDemo("PARENT")}
-              disabled={isPending}
-              className="flex flex-col items-center justify-center p-3 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-600/50 text-center transition-all hover:scale-102"
-            >
-              <HeartHandshake className="w-5 h-5 text-sky-400 mb-1" />
-              <span className="text-xs font-bold text-white">Parent Portal</span>
-              <span className="text-[10px] text-emerald-300">Engr. Ibrahim</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Credentials Form */}
+      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md px-4">
         <div className="bg-white/95 backdrop-blur-md py-8 px-6 sm:px-8 shadow-glass rounded-2xl border border-slate-200/90 space-y-6">
           {errorMessage && (
             <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
@@ -141,7 +79,7 @@ export default function LoginPage() {
                 <input
                   type="email"
                   required
-                  placeholder="e.g., admin@vintagecity.edu"
+                  placeholder="name@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full text-sm pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-slate-50/50"
@@ -173,14 +111,26 @@ export default function LoginPage() {
               className="w-full"
               loading={isPending}
             >
-              <span>Sign In with Credentials</span>
+              <span>Sign In</span>
               <ArrowRight className="w-4 h-4 ml-1" />
             </Button>
           </form>
 
-          <div className="pt-2 border-t border-slate-100 text-center text-xs text-slate-500 space-y-1">
-            <p>Protected by Argon2id/Bcrypt hashing, JWT HTTP-Only cookies, and Sliding-window rate limiter.</p>
-            <p className="font-semibold text-emerald-800 pt-0.5">Powered by MaSha Tech Innovations</p>
+          <div className="pt-4 border-t border-slate-100 text-center space-y-3">
+            <p className="text-xs text-slate-600">
+              New Parent or Guardian?{" "}
+              <Link
+                href="/register"
+                className="font-bold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Create an account</span>
+              </Link>
+            </p>
+            <div className="text-[11px] text-slate-400 space-y-1">
+              <p>Protected by Bcrypt hashing, JWT HTTP-Only cookies, and rate limiting.</p>
+              <p className="font-semibold text-emerald-800">Powered by MaSha Tech Innovations</p>
+            </div>
           </div>
         </div>
       </div>

@@ -25,6 +25,7 @@ import {
 } from "./notifications";
 import {
   loginSchema,
+  registerSchema,
   userCreateSchema,
   classCreateSchema,
   studentEnrollSchema,
@@ -57,9 +58,9 @@ export async function loginAction(prevState: any, formData: FormData) {
     return { error: validation.error.errors[0]?.message || "Invalid credentials" };
   }
 
-  // 3. Check user
-  const user = await db.user.findUnique({
-    where: { email },
+  // 3. Check user (case-insensitive email)
+  const user = await db.user.findFirst({
+    where: { email: { equals: email, mode: "insensitive" } },
   });
 
   if (!user || !user.isActive) {
@@ -102,32 +103,85 @@ export async function loginAction(prevState: any, formData: FormData) {
   redirect("/login");
 }
 
-export async function quickDemoLogin(role: "COMMITTEE" | "TEACHER" | "PARENT") {
-  let targetEmail = "admin@vintagecity.edu";
-  if (role === "TEACHER") targetEmail = "ustadh.ahmad@vintagecity.edu";
-  if (role === "PARENT") targetEmail = "parent.ibrahim@gmail.com";
+export async function registerAction(prevState: any, formData: FormData) {
+  const fullName = formData.get("fullName")?.toString().trim() || "";
+  const email = formData.get("email")?.toString().trim() || "";
+  const phoneNumber = formData.get("phoneNumber")?.toString().trim() || "";
+  const password = formData.get("password")?.toString() || "";
 
-  const user = await db.user.findUnique({
-    where: { email: targetEmail },
-  });
-
-  if (!user) {
-    throw new Error("Demo user not found. Please seed the database first.");
+  const rateLimit = checkRateLimit(`register:${email || "anon"}`);
+  if (!rateLimit.allowed) {
+    const minutesLeft = Math.ceil(rateLimit.resetInMs / 60000);
+    return {
+      error: `Too many registration attempts. Please try again in ${minutesLeft} minutes.`,
+    };
   }
 
+  const validation = registerSchema.safeParse({
+    fullName,
+    email,
+    phoneNumber,
+    password,
+  });
+  if (!validation.success) {
+    return { error: validation.error.errors[0]?.message || "Invalid registration details" };
+  }
+
+  const existingEmail = await db.user.findFirst({
+    where: { email: { equals: email, mode: "insensitive" } },
+  });
+  if (existingEmail) {
+    return { error: "An account with this email address already exists." };
+  }
+
+  if (phoneNumber) {
+    const existingPhone = await db.user.findUnique({
+      where: { phoneNumber },
+    });
+    if (existingPhone) {
+      return { error: "An account with this phone number already exists." };
+    }
+  }
+
+  const passwordHash = await hashPassword(password);
+  const newUser = await db.user.create({
+    data: {
+      fullName,
+      email,
+      phoneNumber: phoneNumber || null,
+      passwordHash,
+      role: "PARENT",
+      isActive: true,
+    },
+  });
+
+  await recordAuditLog({
+    userId: newUser.id,
+    userName: newUser.fullName,
+    userRole: newUser.role,
+    action: "USER_REGISTRATION",
+    entityType: "USER",
+    entityId: newUser.id,
+    details: `New parent account registered: ${newUser.fullName} (${newUser.email}).`,
+  });
+
+  await notifyCommittee({
+    title: "New Parent Registered",
+    message: `${newUser.fullName} (${newUser.email}) has registered a new parent account.`,
+    type: "SYSTEM",
+    link: "/committee/users",
+  });
+
   const token = await createToken({
-    id: user.id,
-    fullName: user.fullName,
-    email: user.email,
-    role: user.role as any,
-    isActive: user.isActive,
+    id: newUser.id,
+    fullName: newUser.fullName,
+    email: newUser.email,
+    role: newUser.role as any,
+    isActive: newUser.isActive,
   });
 
   await setAuthCookie(token);
-
-  if (role === "COMMITTEE") redirect("/committee");
-  if (role === "TEACHER") redirect("/teacher");
-  if (role === "PARENT") redirect("/parent");
+  redirect("/parent");
 }
 
 export async function logoutAction() {

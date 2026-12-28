@@ -291,7 +291,7 @@ export function ReportCardView({
 
             <div>
               <div className="h-8 flex items-end justify-center font-serif text-slate-600 italic text-[11px]">
-                Alhaji Faruq Al-Mansoor
+                Authorized Signatory
               </div>
               <div className="border-t border-slate-400 pt-1 font-bold text-slate-800 text-[10px]">
                 Committee Chairman

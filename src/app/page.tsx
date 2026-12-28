@@ -74,8 +74,14 @@ export default async function HomePage() {
               href="/login"
               className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm shadow-glass hover:shadow-glass-hover transition-all"
             >
-              <span>Access Portal & Demo Accounts</span>
+              <span>Sign In to Portal</span>
               <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/register"
+              className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-white hover:bg-emerald-50 text-emerald-900 border border-emerald-200 font-bold text-sm shadow-sm transition-all"
+            >
+              <span>Register Account</span>
             </Link>
           </div>
         </div>

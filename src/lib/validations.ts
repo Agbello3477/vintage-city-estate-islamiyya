@@ -5,6 +5,13 @@ export const loginSchema = z.object({
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
+export const registerSchema = z.object({
+  fullName: z.string().min(3, "Full name must be at least 3 characters"),
+  email: z.string().email("Please enter a valid email address"),
+  phoneNumber: z.string().min(7, "Please enter a valid phone number").optional().or(z.literal("")),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
 export const userCreateSchema = z.object({
   fullName: z.string().min(3, "Full name must be at least 3 characters"),
   email: z.string().email("Valid email required"),
