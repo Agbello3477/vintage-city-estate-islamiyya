@@ -12,13 +12,18 @@ export const registerSchema = z.object({
   password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
-export const userCreateSchema = z.object({
-  fullName: z.string().min(3, "Full name must be at least 3 characters"),
-  email: z.string().email("Valid email required"),
-  phoneNumber: z.string().min(7, "Phone number required").optional().or(z.literal("")),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-  role: z.enum(["COMMITTEE", "TEACHER", "PARENT"]),
-});
+export const userCreateSchema = z
+  .object({
+    fullName: z.string().min(3, "Full name must be at least 3 characters"),
+    email: z.string().email("Valid email required").optional().or(z.literal("")),
+    phoneNumber: z.string().min(7, "Phone number required").optional().or(z.literal("")),
+    password: z.string().min(6, "Password must be at least 6 characters"),
+    role: z.enum(["COMMITTEE", "TEACHER", "PARENT"]),
+  })
+  .refine((data) => data.role !== "COMMITTEE" || (data.email && data.email.trim().length > 0), {
+    message: "Email address is required for Super Admin (Committee) accounts",
+    path: ["email"],
+  });
 
 export const classCreateSchema = z.object({
   name: z.string().min(2, "Class name is required"),

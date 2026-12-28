@@ -40,7 +40,7 @@ interface StudentMinimal {
 interface UserItem {
   id: string;
   fullName: string;
-  email: string;
+  email: string | null;
   phoneNumber: string | null;
   role: "COMMITTEE" | "TEACHER" | "PARENT";
   isActive: boolean;
@@ -87,7 +87,7 @@ export function UserManagementClient({
     if (search.trim()) {
       const q = search.toLowerCase();
       const matchName = u.fullName.toLowerCase().includes(q);
-      const matchEmail = u.email.toLowerCase().includes(q);
+      const matchEmail = u.email?.toLowerCase().includes(q);
       const matchPhone = u.phoneNumber?.toLowerCase().includes(q);
       if (!matchName && !matchEmail && !matchPhone) return false;
     }
@@ -264,10 +264,12 @@ export function UserManagementClient({
               <div className="flex items-start justify-between">
                 <div>
                   <h4 className="font-bold text-slate-900 text-sm">{u.fullName}</h4>
-                  <p className="text-[11px] text-slate-500 font-mono flex items-center gap-1 mt-0.5">
-                    <Mail className="w-3 h-3 text-slate-400" />
-                    <span>{u.email}</span>
-                  </p>
+                  {u.email && (
+                    <p className="text-[11px] text-slate-500 font-mono flex items-center gap-1 mt-0.5">
+                      <Mail className="w-3 h-3 text-slate-400" />
+                      <span>{u.email}</span>
+                    </p>
+                  )}
                   {u.phoneNumber && (
                     <p className="text-[10px] text-slate-400 flex items-center gap-1">
                       <Phone className="w-3 h-3 text-slate-400" />
@@ -370,7 +372,9 @@ export function UserManagementClient({
                   <tr key={u.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="px-4 py-3.5">
                       <div className="font-semibold text-slate-800 text-sm">{u.fullName}</div>
-                      <div className="text-slate-500 font-mono text-[11px]">{u.email}</div>
+                      {u.email && (
+                        <div className="text-slate-500 font-mono text-[11px]">{u.email}</div>
+                      )}
                       {u.phoneNumber && (
                         <div className="text-slate-400 text-[10px]">{u.phoneNumber}</div>
                       )}
@@ -473,7 +477,7 @@ export function UserManagementClient({
         isOpen={assignModal.isOpen}
         onClose={() => setAssignModal({ isOpen: false, selectedIds: [] })}
         title="Assign Children to Parent"
-        subtitle={`Select students to link under ${assignModal.parent?.fullName} (${assignModal.parent?.email})`}
+        subtitle={`Select students to link under ${assignModal.parent?.fullName}${assignModal.parent?.email ? ` (${assignModal.parent.email})` : ""}`}
         maxWidth="lg"
       >
         <div className="space-y-4">
@@ -584,12 +588,12 @@ export function UserManagementClient({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Email Address
+              Email Address {role === "COMMITTEE" ? "" : "(Optional)"}
             </label>
             <input
               type="email"
-              required
-              placeholder="e.g., parent.mansur@gmail.com"
+              required={role === "COMMITTEE"}
+              placeholder={role === "COMMITTEE" ? "e.g., admin@example.com" : "Optional — e.g., parent@example.com"}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"

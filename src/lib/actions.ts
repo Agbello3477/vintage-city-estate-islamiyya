@@ -79,7 +79,7 @@ export async function loginAction(prevState: any, formData: FormData) {
   const token = await createToken({
     id: user.id,
     fullName: user.fullName,
-    email: user.email,
+    email: user.email || "",
     role: user.role as any,
     isActive: user.isActive,
   });
@@ -175,7 +175,7 @@ export async function registerAction(prevState: any, formData: FormData) {
   const token = await createToken({
     id: newUser.id,
     fullName: newUser.fullName,
-    email: newUser.email,
+    email: newUser.email || "",
     role: newUser.role as any,
     isActive: newUser.isActive,
   });
@@ -198,9 +198,9 @@ export async function createUserAction(formData: FormData) {
   }
 
   const rawData = {
-    fullName: formData.get("fullName")?.toString() || "",
-    email: formData.get("email")?.toString() || "",
-    phoneNumber: formData.get("phoneNumber")?.toString() || "",
+    fullName: formData.get("fullName")?.toString().trim() || "",
+    email: formData.get("email")?.toString().trim() || "",
+    phoneNumber: formData.get("phoneNumber")?.toString().trim() || "",
     password: formData.get("password")?.toString() || "",
     role: formData.get("role")?.toString() || "PARENT",
   };
@@ -210,18 +210,29 @@ export async function createUserAction(formData: FormData) {
     return { error: validation.error.errors[0]?.message };
   }
 
-  const existing = await db.user.findUnique({
-    where: { email: rawData.email },
-  });
-  if (existing) {
-    return { error: "A user with this email address already exists." };
+  if (rawData.email) {
+    const existing = await db.user.findFirst({
+      where: { email: { equals: rawData.email, mode: "insensitive" } },
+    });
+    if (existing) {
+      return { error: "A user with this email address already exists." };
+    }
+  }
+
+  if (rawData.phoneNumber) {
+    const existingPhone = await db.user.findUnique({
+      where: { phoneNumber: rawData.phoneNumber },
+    });
+    if (existingPhone) {
+      return { error: "A user with this phone number already exists." };
+    }
   }
 
   const passwordHash = await hashPassword(rawData.password);
   const newUser = await db.user.create({
     data: {
       fullName: rawData.fullName,
-      email: rawData.email,
+      email: rawData.email || null,
       phoneNumber: rawData.phoneNumber || null,
       passwordHash,
       role: rawData.role,
@@ -233,7 +244,7 @@ export async function createUserAction(formData: FormData) {
     action: "USER_CREATION",
     entityType: "USER",
     entityId: newUser.id,
-    details: `Created new ${newUser.role} user: ${newUser.fullName} (${newUser.email})`,
+    details: `Created new ${newUser.role} user: ${newUser.fullName} (${newUser.email || newUser.phoneNumber || "No email"})`,
   });
 
   revalidatePath("/committee/users");

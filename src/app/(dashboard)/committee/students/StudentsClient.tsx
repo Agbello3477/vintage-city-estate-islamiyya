@@ -44,7 +44,7 @@ export interface StudentItem {
   parent: {
     id: string;
     fullName: string;
-    email: string;
+    email: string | null;
     phoneNumber: string | null;
   };
   _count: {
@@ -60,7 +60,7 @@ export function StudentsClient({
 }: {
   initialStudents: StudentItem[];
   classes: Array<{ id: string; name: string }>;
-  parents: Array<{ id: string; fullName: string; email: string }>;
+  parents: Array<{ id: string; fullName: string; email: string | null }>;
 }) {
   const [isPending, startTransition] = useTransition();
   const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
@@ -536,7 +536,7 @@ export function StudentsClient({
               >
                 {parents.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.fullName} ({p.email})
+                    {p.fullName}{p.email ? ` (${p.email})` : ""}
                   </option>
                 ))}
               </select>
@@ -754,7 +754,7 @@ export function StudentsClient({
               >
                 {parents.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.fullName} ({p.email})
+                    {p.fullName}{p.email ? ` (${p.email})` : ""}
                   </option>
                 ))}
               </select>

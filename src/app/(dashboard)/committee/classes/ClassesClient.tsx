@@ -13,7 +13,7 @@ import { toast } from "sonner";
 interface TeacherItem {
   id: string;
   fullName: string;
-  email: string;
+  email: string | null;
 }
 
 interface ClassItem {
@@ -248,7 +248,7 @@ export function ClassesClient({
               <option value="">-- Leave Unassigned --</option>
               {teachers.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.fullName} ({t.email})
+                  {t.fullName}{t.email ? ` (${t.email})` : ""}
                 </option>
               ))}
             </select>
@@ -312,7 +312,7 @@ export function ClassesClient({
               <option value="">-- Leave Unassigned --</option>
               {teachers.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.fullName} ({t.email})
+                  {t.fullName}{t.email ? ` (${t.email})` : ""}
                 </option>
               ))}
             </select>

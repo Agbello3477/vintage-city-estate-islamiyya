@@ -33,7 +33,7 @@ export interface TicketItem {
   parent: {
     id: string;
     fullName: string;
-    email: string;
+    email: string | null;
     phoneNumber: string | null;
   };
   student?: {

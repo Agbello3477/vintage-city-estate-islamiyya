@@ -32,7 +32,7 @@ export default async function ParentTicketsPage() {
     parent: {
       id: t.parent.id,
       fullName: t.parent.fullName,
-      email: t.parent.email,
+      email: t.parent.email || "",
       phoneNumber: t.parent.phoneNumber,
     },
     student: t.student
