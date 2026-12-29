@@ -2,6 +2,8 @@ import { requireRole } from "@/lib/rbac";
 import { db } from "@/lib/db";
 import { StudentsClient } from "./StudentsClient";
 
+export const dynamic = "force-dynamic";
+
 export default async function StudentsPage() {
   await requireRole(["COMMITTEE"]);
 

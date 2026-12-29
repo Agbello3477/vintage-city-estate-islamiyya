@@ -60,7 +60,7 @@ export function StudentsClient({
 }: {
   initialStudents: StudentItem[];
   classes: Array<{ id: string; name: string }>;
-  parents: Array<{ id: string; fullName: string; email: string | null }>;
+  parents: Array<{ id: string; fullName: string; email: string | null; phoneNumber?: string | null }>;
 }) {
   const [isPending, startTransition] = useTransition();
   const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
@@ -103,6 +103,34 @@ export function StudentsClient({
   );
   const [classId, setClassId] = useState(classes[0]?.id || "");
   const [parentId, setParentId] = useState(parents[0]?.id || "");
+  const [parentSearch, setParentSearch] = useState("");
+  const [editParentSearch, setEditParentSearch] = useState("");
+
+  React.useEffect(() => {
+    if (!parentId && parents.length > 0) {
+      setParentId(parents[0].id);
+    }
+  }, [parents, parentId]);
+
+  const filteredEnrollParents = parents.filter((p) => {
+    if (!parentSearch.trim()) return true;
+    const q = parentSearch.toLowerCase();
+    return (
+      p.fullName.toLowerCase().includes(q) ||
+      (p.phoneNumber && p.phoneNumber.toLowerCase().includes(q)) ||
+      (p.email && p.email.toLowerCase().includes(q))
+    );
+  });
+
+  const filteredEditParents = parents.filter((p) => {
+    if (!editParentSearch.trim()) return true;
+    const q = editParentSearch.toLowerCase();
+    return (
+      p.fullName.toLowerCase().includes(q) ||
+      (p.phoneNumber && p.phoneNumber.toLowerCase().includes(q)) ||
+      (p.email && p.email.toLowerCase().includes(q))
+    );
+  });
 
   const filteredStudents = initialStudents.filter((s) => {
     if (classFilter !== "ALL" && s.class.id !== classFilter) return false;
@@ -527,18 +555,29 @@ export function StudentsClient({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Assign / Link to Parent Guardian
+                Assign / Link to Parent Guardian ({parents.length})
               </label>
+              <input
+                type="text"
+                placeholder="Search parent by name or phone..."
+                value={editParentSearch}
+                onChange={(e) => setEditParentSearch(e.target.value)}
+                className="w-full text-xs px-3 py-1.5 mb-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
               <select
                 value={editParentId}
                 onChange={(e) => setEditParentId(e.target.value)}
                 className="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium text-emerald-900"
               >
-                {parents.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.fullName}{p.email ? ` (${p.email})` : ""}
-                  </option>
-                ))}
+                {filteredEditParents.length === 0 ? (
+                  <option value="">No matching parents found</option>
+                ) : (
+                  filteredEditParents.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.fullName}{p.phoneNumber ? ` (${p.phoneNumber})` : p.email ? ` (${p.email})` : ""}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           </div>
@@ -745,18 +784,42 @@ export function StudentsClient({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Parent / Guardian Account
+                Parent / Guardian Account ({parents.length})
               </label>
+              <input
+                type="text"
+                placeholder="Search parent by name or phone..."
+                value={parentSearch}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setParentSearch(val);
+                  const firstMatch = parents.find((p) => {
+                    if (!val.trim()) return true;
+                    const q = val.toLowerCase();
+                    return (
+                      p.fullName.toLowerCase().includes(q) ||
+                      (p.phoneNumber && p.phoneNumber.toLowerCase().includes(q)) ||
+                      (p.email && p.email.toLowerCase().includes(q))
+                    );
+                  });
+                  if (firstMatch) setParentId(firstMatch.id);
+                }}
+                className="w-full text-xs px-3 py-1.5 mb-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
               <select
                 value={parentId}
                 onChange={(e) => setParentId(e.target.value)}
                 className="w-full text-sm px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-medium text-emerald-900"
               >
-                {parents.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.fullName}{p.email ? ` (${p.email})` : ""}
-                  </option>
-                ))}
+                {filteredEnrollParents.length === 0 ? (
+                  <option value="">No matching parents found</option>
+                ) : (
+                  filteredEnrollParents.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.fullName}{p.phoneNumber ? ` (${p.phoneNumber})` : p.email ? ` (${p.email})` : ""}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           </div>

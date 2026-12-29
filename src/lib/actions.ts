@@ -189,6 +189,9 @@ export async function registerAction(prevState: any, formData: FormData) {
   });
 
   await setAuthCookie(token);
+  revalidatePath("/committee/users");
+  revalidatePath("/committee/students");
+  revalidatePath("/teacher/students");
   redirect("/parent");
 }
 
@@ -256,6 +259,8 @@ export async function createUserAction(formData: FormData) {
   });
 
   revalidatePath("/committee/users");
+  revalidatePath("/committee/students");
+  revalidatePath("/teacher/students");
   return { success: true, user: newUser };
 }
 
@@ -278,6 +283,8 @@ export async function toggleUserStatusAction(userId: string, currentStatus: bool
   });
 
   revalidatePath("/committee/users");
+  revalidatePath("/committee/students");
+  revalidatePath("/teacher/students");
   return { success: true };
 }
 
