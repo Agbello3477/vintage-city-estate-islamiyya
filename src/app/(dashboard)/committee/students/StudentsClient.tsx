@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { enrollStudentAction, updateStudentAction } from "@/lib/actions";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -62,6 +63,7 @@ export function StudentsClient({
   classes: Array<{ id: string; name: string }>;
   parents: Array<{ id: string; fullName: string; email: string | null; phoneNumber?: string | null }>;
 }) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
 
@@ -182,7 +184,9 @@ export function StudentsClient({
           setHasMedicalCondition(false);
           setMedicalConditionDetails("");
           setCommencementDate(new Date().toISOString().split("T")[0]);
+          setParentSearch("");
           setIsEnrollModalOpen(false);
+          router.refresh();
         }
       } catch (err: any) {
         toast.error(err.message || "Failed to enroll student");
@@ -207,6 +211,7 @@ export function StudentsClient({
     );
     setEditClassId(student.class.id);
     setEditParentId(student.parent.id);
+    setEditParentSearch("");
     setEditModal({ isOpen: true, student });
   };
 
@@ -236,7 +241,9 @@ export function StudentsClient({
           toast.error(res.error);
         } else {
           toast.success(`Updated profile for ${editFullName}!`);
+          setEditParentSearch("");
           setEditModal({ isOpen: false });
+          router.refresh();
         }
       } catch (err: any) {
         toast.error(err.message || "Failed to update student");
@@ -561,7 +568,22 @@ export function StudentsClient({
                 type="text"
                 placeholder="Search parent by name or phone..."
                 value={editParentSearch}
-                onChange={(e) => setEditParentSearch(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setEditParentSearch(val);
+                  const matches = parents.filter((p) => {
+                    if (!val.trim()) return true;
+                    const q = val.toLowerCase();
+                    return (
+                      p.fullName.toLowerCase().includes(q) ||
+                      (p.phoneNumber && p.phoneNumber.toLowerCase().includes(q)) ||
+                      (p.email && p.email.toLowerCase().includes(q))
+                    );
+                  });
+                  if (matches.length > 0 && !matches.some((p) => p.id === editParentId)) {
+                    setEditParentId(matches[0].id);
+                  }
+                }}
                 className="w-full text-xs px-3 py-1.5 mb-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
               <select
