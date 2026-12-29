@@ -8,6 +8,7 @@ export default async function CommitteeAuditLogsPage() {
 
   const rawLogs = await db.auditLog.findMany({
     orderBy: { createdAt: "desc" },
+    take: 500,
   });
 
   const formattedLogs: AuditLogItem[] = rawLogs.map((l) => ({

@@ -27,7 +27,7 @@ export default async function CommitteeDashboardPage() {
     totalClasses,
     totalTickets,
     openTickets,
-    totalFeePayments,
+    totalFeeAggregate,
     recentLogs,
   ] = await Promise.all([
     db.student.count(),
@@ -35,11 +35,14 @@ export default async function CommitteeDashboardPage() {
     db.class.count(),
     db.feedbackTicket.count(),
     db.feedbackTicket.count({ where: { status: "OPEN" } }),
-    db.studentFeePayment.findMany({ where: { isPaid: true } }),
+    db.studentFeePayment.aggregate({
+      where: { isPaid: true },
+      _sum: { amountPaid: true },
+    }),
     db.auditLog.findMany({ take: 5, orderBy: { createdAt: "desc" } }),
   ]);
 
-  const totalFeeCollected = totalFeePayments.reduce((acc, f) => acc + f.amountPaid, 0);
+  const totalFeeCollected = totalFeeAggregate._sum.amountPaid || 0;
 
   return (
     <div className="space-y-6">

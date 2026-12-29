@@ -64,8 +64,12 @@ export function NotificationBell() {
 
   useEffect(() => {
     loadNotifications();
-    // Poll every 15 seconds for fresh alerts
-    const interval = setInterval(loadNotifications, 15000);
+    // Poll every 45 seconds when tab is visible to reduce background contention
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadNotifications();
+      }
+    }, 45000);
     return () => clearInterval(interval);
   }, []);
 
