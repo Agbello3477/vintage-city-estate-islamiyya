@@ -9,6 +9,7 @@ const JWT_SECRET = new TextEncoder().encode(
 );
 
 export const COOKIE_NAME = "vce_auth_token";
+export const SESSION_TIMEOUT_SECONDS = 3 * 60; // 3 minutes
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = await bcrypt.genSalt(10);
@@ -28,7 +29,7 @@ export async function createToken(user: SessionUser): Promise<string> {
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("24h")
+    .setExpirationTime("3m")
     .sign(JWT_SECRET);
 }
 
@@ -74,7 +75,7 @@ export async function setAuthCookie(token: string) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24, // 24 hours
+    maxAge: SESSION_TIMEOUT_SECONDS,
   });
 }
 
@@ -86,7 +87,7 @@ export async function clearAuthCookie() {
       await db.revokedToken.create({
         data: {
           token,
-          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          expiresAt: new Date(Date.now() + SESSION_TIMEOUT_SECONDS * 1000),
         },
       });
     } catch {

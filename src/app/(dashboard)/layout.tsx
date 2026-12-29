@@ -2,6 +2,7 @@ import { requireAuth } from "@/lib/rbac";
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
+import { SessionTimeoutGuard } from "@/components/auth/SessionTimeoutGuard";
 
 export default async function DashboardLayout({
   children,
@@ -12,6 +13,7 @@ export default async function DashboardLayout({
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
+      <SessionTimeoutGuard />
       <Navbar user={user} />
       <div className="flex-1 flex max-w-7xl w-full mx-auto pb-16 md:pb-0">
         <Sidebar user={user} />
