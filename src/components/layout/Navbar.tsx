@@ -57,6 +57,9 @@ export function Navbar({ user }: NavbarProps) {
     { href: "/committee/tickets", label: "Feedback & Complaints", icon: MessageSquareWarning },
     { href: "/notifications", label: "Notifications & Alerts", icon: Bell },
     { href: "/committee/audit-logs", label: "Immutable Audit Trail", icon: History },
+    { href: "/teacher", label: "Teacher: Ustadh Schedule", icon: LayoutDashboard },
+    { href: "/teacher/attendance", label: "Teacher: Batch Attendance", icon: CalendarCheck },
+    { href: "/teacher/gradebook", label: "Teacher: Tahfiz & Grades", icon: BookOpenCheck },
   ];
 
   const teacherLinks = [

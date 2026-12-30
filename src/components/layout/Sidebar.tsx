@@ -40,6 +40,12 @@ export function Sidebar({ user }: SidebarProps) {
     { href: "/committee/audit-logs", label: "Immutable Audit Trail", icon: History },
   ];
 
+  const teacherFunctionLinks = [
+    { href: "/teacher", label: "Ustadh Schedule", icon: LayoutDashboard },
+    { href: "/teacher/attendance", label: "Mark Batch Attendance", icon: CalendarCheck },
+    { href: "/teacher/gradebook", label: "Tahfiz & Gradebook", icon: BookOpenCheck },
+  ];
+
   const teacherLinks = [
     { href: "/teacher", label: "Today's Schedule", icon: LayoutDashboard },
     { href: "/teacher/students", label: "Add & Manage Students", icon: GraduationCap },
@@ -97,6 +103,41 @@ export function Sidebar({ user }: SidebarProps) {
             })}
           </nav>
         </div>
+
+        {user.role === "COMMITTEE" && (
+          <div>
+            <div className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <GraduationCap className="w-3 h-3 text-emerald-600" />
+              <span>Teacher Functions</span>
+            </div>
+            <nav className="space-y-1 mt-1">
+              {teacherFunctionLinks.map((link) => {
+                const Icon = link.icon;
+                const isActive = pathname === link.href;
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className={cn(
+                      "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all",
+                      isActive
+                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold shadow-xs"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        "w-4 h-4 transition-colors",
+                        isActive ? "text-emerald-700" : "text-slate-400 group-hover:text-slate-600"
+                      )}
+                    />
+                    <span>{link.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        )}
 
         {/* Islamiyya Notice Box */}
         <div className="p-3.5 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-100 text-xs text-slate-700">

@@ -17,11 +17,11 @@ import {
 import { Badge } from "@/components/ui/Badge";
 
 export default async function TeacherDashboardPage() {
-  const user = await requireRole(["TEACHER"]);
+  const user = await requireRole(["TEACHER", "COMMITTEE"]);
 
-  // Get assigned classes
+  // Get assigned classes (all classes for Committee/Super Admin)
   const assignedClasses = await db.class.findMany({
-    where: { teacherId: user.id },
+    where: user.role === "COMMITTEE" ? {} : { teacherId: user.id },
     include: {
       students: true,
       _count: {

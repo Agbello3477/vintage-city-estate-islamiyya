@@ -22,7 +22,7 @@ export default async function ClassesPage() {
       },
     }),
     db.user.findMany({
-      where: { role: "TEACHER", isActive: true },
+      where: { role: { in: ["TEACHER", "COMMITTEE"] }, isActive: true },
       orderBy: { fullName: "asc" },
     }),
   ]);
