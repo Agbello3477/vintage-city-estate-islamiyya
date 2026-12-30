@@ -8,7 +8,6 @@ import {
   Mail,
   ArrowRight,
   AlertCircle,
-  UserPlus,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -143,16 +142,6 @@ export default function LoginPage() {
           </form>
 
           <div className="pt-4 border-t border-slate-100 text-center space-y-3">
-            <p className="text-xs text-slate-600">
-              New Parent or Guardian?{" "}
-              <Link
-                href="/register"
-                className="font-bold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>Create an account</span>
-              </Link>
-            </p>
             <div className="text-[11px] text-slate-400 space-y-1">
               <p>Protected by Bcrypt hashing, JWT HTTP-Only cookies, and rate limiting.</p>
               <p className="font-semibold text-emerald-800">Powered by MaSha Tech Innovations</p>
