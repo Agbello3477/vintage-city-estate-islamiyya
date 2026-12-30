@@ -62,7 +62,7 @@ export function TahfizProgressMap({
   records,
   canEdit = false,
 }: TahfizProgressMapProps) {
-  const [selectedJuz, setSelectedJuz] = useState<number>(30); // Default to Juz 'Amma
+  const [selectedJuz, setSelectedJuz] = useState<number>(60); // Default to Juz 60 (Sabbihisma)
   const [activeAudioId, setActiveAudioId] = useState<string | null>(null);
   const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
 
@@ -255,12 +255,12 @@ export function TahfizProgressMap({
         </div>
       </div>
 
-      {/* JUZ 1–30 VISUAL HORIZONTAL SELECTOR */}
+      {/* JUZ 1–60 VISUAL HORIZONTAL SELECTOR */}
       <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
             <Sparkles className="w-4 h-4 text-emerald-600" />
-            <span>Select Juz (1 – 30)</span>
+            <span>Select Juz / Hizb (1 – 60)</span>
           </h4>
           <span className="text-xs text-slate-500 font-medium">
             Currently Viewing: <strong className="text-emerald-800">Juz {selectedJuz}</strong> ({JUZ_NAMES[selectedJuz]?.name})
@@ -269,7 +269,7 @@ export function TahfizProgressMap({
 
         {/* Scrollable Juz Pill Carousel */}
         <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-emerald-200">
-          {Array.from({ length: 30 }, (_, i) => i + 1).map((juzNum) => {
+          {Array.from({ length: 60 }, (_, i) => i + 1).map((juzNum) => {
             const stats = calculateJuzProgress(juzNum, completedSurahs);
             const isSelected = selectedJuz === juzNum;
             const isFinished = stats.percentage === 100 && stats.totalSurahs > 0;
