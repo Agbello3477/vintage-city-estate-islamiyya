@@ -83,9 +83,11 @@ export const academicRecordSchema = z.object({
 export const feePaymentToggleSchema = z.object({
   studentId: z.string().min(1),
   academicYear: z.string().min(4),
-  monthIndex: z.number().int().min(1).max(12),
-  isPaid: z.boolean(),
-  amountPaid: z.number().min(0).default(5000),
+  termIndex: z.number().int().min(1).max(3),
+  amountPaid: z.number().positive("Payment amount must be greater than 0"),
+  termFeeAmount: z.number().positive("Term fee must be greater than 0").default(15000),
+  paymentMethod: z.enum(["CASH", "TRANSFER", "POS", "OTHER"]).default("CASH"),
+  notes: z.string().optional().nullable(),
 });
 
 export const feedbackTicketSchema = z.object({

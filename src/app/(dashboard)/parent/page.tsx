@@ -34,7 +34,7 @@ export default async function ParentDashboardPage() {
         take: 5,
       },
       feePayments: {
-        orderBy: { monthIndex: "asc" },
+        orderBy: { termIndex: "asc" },
       },
     },
   });
@@ -73,7 +73,7 @@ export default async function ParentDashboardPage() {
           const presentCount = child.attendance.filter((a) => a.status === "PRESENT").length;
           const attendancePct = totalSessions > 0 ? Math.round((presentCount / totalSessions) * 100) : 100;
 
-          const paidMonths = child.feePayments.filter((p) => p.isPaid).length;
+          const paidTerms = child.feePayments.filter((p) => p.isPaid).length;
           const latestAttendance = child.attendance[0];
 
           return (
@@ -115,27 +115,40 @@ export default async function ParentDashboardPage() {
                 </div>
                 <div>
                   <span className="text-slate-400 block text-[10px] uppercase font-bold">Fee Status</span>
-                  <span className="font-bold text-emerald-800">{paidMonths}/12 Paid</span>
+                  <span className="font-bold text-emerald-800">{paidTerms}/3 Terms Paid</span>
                 </div>
               </div>
 
-              {/* 12-Month Pill Micro-Matrix */}
+              {/* 3-Term Pill Micro-Matrix */}
               <div>
-                <p className="text-xs font-bold text-slate-700 mb-2">12-Month Fee Quick Overview</p>
-                <div className="grid grid-cols-6 sm:grid-cols-12 gap-1 text-[10px] text-center font-bold">
-                  {child.feePayments.map((p) => (
-                    <div
-                      key={p.id}
-                      className={`py-1 rounded border ${
-                        p.isPaid
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : "bg-rose-50 text-rose-700 border-rose-200"
-                      }`}
-                      title={p.isPaid ? `Month ${p.monthIndex}: Paid` : `Month ${p.monthIndex}: Due`}
-                    >
-                      M{p.monthIndex}
-                    </div>
-                  ))}
+                <p className="text-xs font-bold text-slate-700 mb-2">Termly Fee Quick Overview</p>
+                <div className="grid grid-cols-3 gap-2 text-[11px] text-center font-bold">
+                  {[1, 2, 3].map((termNum) => {
+                    const p = child.feePayments.find((fp) => fp.termIndex === termNum);
+                    const isPaid = p?.isPaid ?? false;
+                    const isPartial = !isPaid && (p?.amountPaid ?? 0) > 0;
+                    return (
+                      <div
+                        key={termNum}
+                        className={`py-1.5 rounded-lg border ${
+                          isPaid
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : isPartial
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : "bg-rose-50 text-rose-700 border-rose-200"
+                        }`}
+                        title={
+                          isPaid
+                            ? `Term ${termNum}: Paid`
+                            : isPartial
+                            ? `Term ${termNum}: Partial (₦${p?.amountPaid.toLocaleString()})`
+                            : `Term ${termNum}: Due`
+                        }
+                      >
+                        Term {termNum}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 

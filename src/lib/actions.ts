@@ -449,14 +449,15 @@ export async function enrollStudentAction(formData: FormData) {
     },
   });
 
-  // Initialize 12-Month Fee Ledger for student
+  // Initialize 3-Term Fee Ledger for student
   const academicYear = student.class.academicYear || "2025/2026";
-  for (let month = 1; month <= 12; month++) {
+  for (let term = 1; term <= 3; term++) {
     await db.studentFeePayment.create({
       data: {
         studentId: student.id,
         academicYear,
-        monthIndex: month,
+        termIndex: term,
+        totalDue: 15000,
         isPaid: false,
         amountPaid: 0,
       },
@@ -910,18 +911,30 @@ export async function createAcademicRecordAction(formData: FormData) {
   return { success: true, record };
 }
 
-// --- 12-MONTH FEE LEDGER ACTIONS ---
+// --- TERMLY FEE LEDGER, INSTALLMENT & RECEIPT ACTIONS ---
 
-export async function toggleFeePaymentAction(data: {
+export interface TermAllocationItem {
+  termIndex: number;
+  termLabel: string;
+  appliedAmount: number;
+  termTotalDue: number;
+  termPaidAfter: number;
+  balanceAfter: number;
+  status: "PAID" | "PARTIAL" | "DUE";
+}
+
+export async function recordTermFeePaymentAction(data: {
   studentId: string;
   academicYear?: string;
-  monthIndex: number;
-  isPaid: boolean;
-  amountPaid?: number;
+  startingTerm: number;
+  amountPaid: number;
+  termFeeAmount?: number;
+  paymentMethod?: "CASH" | "TRANSFER" | "POS" | "OTHER";
+  notes?: string;
 }) {
   const session = await getSession();
   if (!session || (session.role !== "COMMITTEE" && session.role !== "TEACHER")) {
-    return { error: "Unauthorized: Only Committee and Teachers can modify fee records." };
+    return { error: "Unauthorized: Only Committee and Teachers can record fee payments." };
   }
 
   if (!data.studentId) {
@@ -930,7 +943,10 @@ export async function toggleFeePaymentAction(data: {
 
   const student = await db.student.findUnique({
     where: { id: data.studentId },
-    include: { class: true },
+    include: {
+      class: true,
+      parent: true,
+    },
   });
 
   if (!student) {
@@ -938,7 +954,7 @@ export async function toggleFeePaymentAction(data: {
   }
 
   if (session.role === "TEACHER" && student.class?.teacherId !== session.id) {
-    return { error: "Unauthorized: You can only update fees for students in your assigned classes." };
+    return { error: "Unauthorized: You can only record fees for students in your assigned classes." };
   }
 
   const academicYear =
@@ -946,24 +962,22 @@ export async function toggleFeePaymentAction(data: {
       ? data.academicYear.trim()
       : student.class?.academicYear || "2025/2026";
 
-  const monthIndex = Number(data.monthIndex);
-  if (!Number.isInteger(monthIndex) || monthIndex < 1 || monthIndex > 12) {
-    return { error: "Invalid month index (must be between 1 and 12)." };
-  }
-
-  const isPaid = Boolean(data.isPaid);
-  const amountPaid = isPaid
-    ? Number.isFinite(Number(data.amountPaid)) && Number(data.amountPaid) >= 0
-      ? Number(data.amountPaid)
-      : 5000
-    : 0;
+  const startingTerm = Number(data.startingTerm);
+  const amountPaid = Number(data.amountPaid);
+  const termFeeAmount =
+    Number.isFinite(Number(data.termFeeAmount)) && Number(data.termFeeAmount) > 0
+      ? Number(data.termFeeAmount)
+      : 15000;
+  const paymentMethod = data.paymentMethod || "CASH";
 
   const validation = feePaymentToggleSchema.safeParse({
     studentId: data.studentId,
     academicYear,
-    monthIndex,
-    isPaid,
+    termIndex: startingTerm,
     amountPaid,
+    termFeeAmount,
+    paymentMethod,
+    notes: data.notes || null,
   });
 
   if (!validation.success) {
@@ -971,46 +985,132 @@ export async function toggleFeePaymentAction(data: {
   }
 
   try {
-    const updated = await db.studentFeePayment.upsert({
+    const existingTerms = await db.studentFeePayment.findMany({
       where: {
-        unique_student_month_fee: {
-          studentId: data.studentId,
-          academicYear,
-          monthIndex,
-        },
-      },
-      create: {
         studentId: data.studentId,
         academicYear,
-        monthIndex,
-        isPaid,
-        amountPaid,
-        paidAt: isPaid ? new Date() : null,
-        recordedById: session.id,
       },
-      update: {
-        isPaid,
+      orderBy: { termIndex: "asc" },
+    });
+
+    const termMap = new Map(existingTerms.map((t) => [t.termIndex, t]));
+    const termLabels: Record<number, string> = {
+      1: "1st Term",
+      2: "2nd Term",
+      3: "3rd Term",
+    };
+
+    let remaining = amountPaid;
+    const allocations: TermAllocationItem[] = [];
+    const now = new Date();
+
+    // Allocate across startingTerm -> 3rd Term (supports installments & multi-term overhead)
+    for (let t = startingTerm; t <= 3; t++) {
+      if (remaining <= 0) break;
+
+      const existing = termMap.get(t);
+      const totalDue = existing?.totalDue && existing.totalDue > 0 ? existing.totalDue : termFeeAmount;
+      const alreadyPaid = existing?.amountPaid || 0;
+      const balance = Math.max(0, totalDue - alreadyPaid);
+
+      if (balance <= 0) continue;
+
+      const applied = Math.min(balance, remaining);
+      const newPaid = alreadyPaid + applied;
+      const isPaid = newPaid >= totalDue;
+      const newBalance = Math.max(0, totalDue - newPaid);
+
+      await db.studentFeePayment.upsert({
+        where: {
+          unique_student_term_fee: {
+            studentId: data.studentId,
+            academicYear,
+            termIndex: t,
+          },
+        },
+        create: {
+          studentId: data.studentId,
+          academicYear,
+          termIndex: t,
+          totalDue,
+          isPaid,
+          amountPaid: newPaid,
+          paidAt: now,
+          recordedById: session.id,
+        },
+        update: {
+          totalDue,
+          isPaid,
+          amountPaid: newPaid,
+          paidAt: now,
+          recordedById: session.id,
+        },
+      });
+
+      remaining -= applied;
+
+      allocations.push({
+        termIndex: t,
+        termLabel: termLabels[t] || `Term ${t}`,
+        appliedAmount: applied,
+        termTotalDue: totalDue,
+        termPaidAfter: newPaid,
+        balanceAfter: newBalance,
+        status: isPaid ? "PAID" : "PARTIAL",
+      });
+    }
+
+    // Any surplus beyond all remaining terms becomes student overhead credit
+    const overheadCredit = remaining > 0 ? remaining : 0;
+    if (overheadCredit > 0) {
+      await db.student.update({
+        where: { id: data.studentId },
+        data: {
+          feeCredit: { increment: overheadCredit },
+        },
+      });
+    }
+
+    const txCount = await db.feeTransaction.count();
+    const yearShort = new Date().getFullYear();
+    const randomSuffix = Math.random().toString(36).substring(2, 5).toUpperCase();
+    const receiptNumber = `MIWT-REC-${yearShort}-${String(txCount + 1).padStart(4, "0")}-${randomSuffix}`;
+
+    const transaction = await db.feeTransaction.create({
+      data: {
+        receiptNumber,
+        studentId: data.studentId,
+        academicYear,
+        startingTerm,
         amountPaid,
-        paidAt: isPaid ? new Date() : null,
+        termFeeAmount,
+        paymentMethod,
+        allocationJson: JSON.stringify(allocations),
+        overheadCredit,
+        notes: data.notes?.trim() || null,
         recordedById: session.id,
+        recordedByName: session.fullName,
       },
     });
 
+    const summaryText = allocations
+      .map((a) => `${a.termLabel}: ₦${a.appliedAmount.toLocaleString()} (${a.status})`)
+      .join(", ");
+
     await recordAuditLog({
-      action: "FEE_STATUS_OVERRIDE",
-      entityType: "FEE_PAYMENT",
-      entityId: updated.id,
-      details: `${session.fullName} marked Month ${monthIndex} fee for ${student.fullName} as ${
-        isPaid ? "PAID (₦" + updated.amountPaid.toLocaleString() + ")" : "UNPAID / DUE"
+      action: "FEE_PAYMENT_RECORDED",
+      entityType: "FEE_TRANSACTION",
+      entityId: transaction.id,
+      details: `${session.fullName} recorded ₦${amountPaid.toLocaleString()} (${paymentMethod}) for ${student.fullName}. Receipt: ${receiptNumber}. Allocation: ${summaryText}${
+        overheadCredit > 0 ? ` | Overhead Credit: ₦${overheadCredit.toLocaleString()}` : ""
       }`,
     });
 
-    // 🔔 In-App Notification: Notify Parent of fee update
     await notifyParentOfStudent(data.studentId, {
-      title: isPaid ? "💳 Fee Payment Cleared" : "⚠️ Fee Status Due",
-      message: `Month ${monthIndex} fee for ${student.fullName} has been marked as ${
-        isPaid ? `PAID (₦${updated.amountPaid.toLocaleString()})` : "UNPAID / DUE"
-      } by ${session.fullName}.`,
+      title: `🧾 Fee Receipt Issued (${receiptNumber})`,
+      message: `Payment of ₦${amountPaid.toLocaleString()} received for ${student.fullName} (${summaryText}${
+        overheadCredit > 0 ? `, +₦${overheadCredit.toLocaleString()} Overhead Credit` : ""
+      }). View or download your official receipt in Fee Status.`,
       type: "FEE",
       link: "/parent/fees",
     });
@@ -1018,12 +1118,97 @@ export async function toggleFeePaymentAction(data: {
     revalidatePath("/teacher/fees");
     revalidatePath("/committee/fees");
     revalidatePath("/parent/fees");
+    revalidatePath("/parent");
     revalidatePath("/notifications");
-    return { success: true, updated };
+
+    // Compute updated total outstanding balance for the year
+    const updatedTerms = await db.studentFeePayment.findMany({
+      where: { studentId: data.studentId, academicYear },
+    });
+    const updatedTermMap = new Map(updatedTerms.map((t) => [t.termIndex, t]));
+    let totalYearBalance = 0;
+    for (let t = 1; t <= 3; t++) {
+      const row = updatedTermMap.get(t);
+      const due = row?.totalDue && row.totalDue > 0 ? row.totalDue : termFeeAmount;
+      const paid = row?.amountPaid || 0;
+      totalYearBalance += Math.max(0, due - paid);
+    }
+
+    return {
+      success: true,
+      receipt: {
+        id: transaction.id,
+        receiptNumber: transaction.receiptNumber,
+        studentName: student.fullName,
+        admissionNumber: student.admissionNumber,
+        className: student.class?.name || "Unassigned",
+        parentName: student.parent?.fullName || "Parent / Guardian",
+        parentPhone: student.parent?.phoneNumber || null,
+        academicYear,
+        amountPaid,
+        paymentMethod,
+        allocations,
+        overheadCredit,
+        totalYearBalance,
+        notes: transaction.notes,
+        recordedByName: session.fullName,
+        createdAt: transaction.createdAt.toISOString(),
+      },
+    };
   } catch (err: any) {
-    console.error("Error updating fee payment record:", err);
-    return { error: err?.message || "Failed to update fee record in database." };
+    console.error("Error recording termly fee payment:", err);
+    return { error: err?.message || "Failed to record fee payment in database." };
   }
+}
+
+export async function resetTermFeeAction(data: {
+  studentId: string;
+  academicYear: string;
+  termIndex: number;
+}) {
+  const session = await getSession();
+  if (!session || session.role !== "COMMITTEE") {
+    return { error: "Unauthorized: Only Super Admin (Committee) can reset term fee status." };
+  }
+
+  await db.studentFeePayment.upsert({
+    where: {
+      unique_student_term_fee: {
+        studentId: data.studentId,
+        academicYear: data.academicYear,
+        termIndex: data.termIndex,
+      },
+    },
+    create: {
+      studentId: data.studentId,
+      academicYear: data.academicYear,
+      termIndex: data.termIndex,
+      totalDue: 15000,
+      isPaid: false,
+      amountPaid: 0,
+      paidAt: null,
+      recordedById: session.id,
+    },
+    update: {
+      isPaid: false,
+      amountPaid: 0,
+      paidAt: null,
+      recordedById: session.id,
+    },
+  });
+
+  await recordAuditLog({
+    action: "FEE_STATUS_RESET",
+    entityType: "FEE_PAYMENT",
+    entityId: data.studentId,
+    details: `${session.fullName} reset Term ${data.termIndex} (${data.academicYear}) fee status to DUE.`,
+  });
+
+  revalidatePath("/teacher/fees");
+  revalidatePath("/committee/fees");
+  revalidatePath("/parent/fees");
+  revalidatePath("/parent");
+  return { success: true };
 }
 
 // --- FEEDBACK & COMPLAINTS ACTIONS ---

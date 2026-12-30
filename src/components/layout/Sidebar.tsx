@@ -34,7 +34,7 @@ export function Sidebar({ user }: SidebarProps) {
     { href: "/committee/students", label: "Student Admissions", icon: GraduationCap },
     { href: "/committee/attendance", label: "Attendance Master", icon: CalendarCheck },
     { href: "/committee/academics", label: "Academic Performance", icon: BookOpenCheck },
-    { href: "/committee/fees", label: "12-Month Fee Ledger", icon: Receipt },
+    { href: "/committee/fees", label: "Termly Fee Ledger", icon: Receipt },
     { href: "/committee/tickets", label: "Feedback & Complaints", icon: MessageSquareWarning },
     { href: "/notifications", label: "Notifications & Alerts", icon: Bell },
     { href: "/committee/audit-logs", label: "Immutable Audit Trail", icon: History },
@@ -59,7 +59,7 @@ export function Sidebar({ user }: SidebarProps) {
     { href: "/parent", label: "Children Overview", icon: LayoutDashboard },
     { href: "/parent/attendance", label: "Daily Session Logs", icon: CalendarCheck },
     { href: "/parent/academics", label: "Performance & Report Cards", icon: Award },
-    { href: "/parent/fees", label: "12-Month Fee Status", icon: Receipt },
+    { href: "/parent/fees", label: "Termly Fee Status", icon: Receipt },
     { href: "/parent/tickets", label: "Feedback & Inquiries", icon: MessageSquareWarning },
     { href: "/notifications", label: "Notifications & Alerts", icon: Bell },
   ];

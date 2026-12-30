@@ -23,6 +23,7 @@ model User {
   markedAttendance        Attendance[]         @relation("MarkedByAttendance")
   gradedAcademicRecords   AcademicRecord[]     @relation("GradedByRecords")
   recordedFeePayments     StudentFeePayment[]  @relation("RecordedByFees")
+  recordedFeeTransactions FeeTransaction[]     @relation("RecordedByTransactions")
   submittedTickets        FeedbackTicket[]     @relation("ParentTickets")
   respondedTickets        FeedbackTicket[]     @relation("CommitteeResponses")
   auditLogs               AuditLog[]           @relation("UserAuditLogs")
@@ -59,6 +60,7 @@ model Student {
   hasMedicalCondition     Boolean              @default(false)
   medicalConditionDetails String?
   commencementDate        DateTime?
+  feeCredit               Float                @default(0)
   classId                 String
   parentId                String
   createdAt               DateTime             @default(now())
@@ -68,6 +70,7 @@ model Student {
   attendance       Attendance[]
   academicRecords  AcademicRecord[]
   feePayments      StudentFeePayment[]
+  feeTransactions  FeeTransaction[]
   feedbackTickets  FeedbackTicket[]
   tahfizProgress   TahfizProgress[]
 
@@ -124,7 +127,8 @@ model StudentFeePayment {
   id           String    @id @default(uuid())
   studentId    String
   academicYear String
-  monthIndex   Int       // 1 to 12
+  termIndex    Int       // 1 = 1st Term, 2 = 2nd Term, 3 = 3rd Term
+  totalDue     Float     @default(15000.00)
   isPaid       Boolean   @default(false)
   amountPaid   Float     @default(0.00)
   paidAt       DateTime?
@@ -135,8 +139,32 @@ model StudentFeePayment {
   student      Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
   recordedBy   User?     @relation("RecordedByFees", fields: [recordedById], references: [id], onDelete: SetNull)
 
-  @@unique([studentId, academicYear, monthIndex], name: "unique_student_month_fee")
+  @@unique([studentId, academicYear, termIndex], name: "unique_student_term_fee")
   @@index([studentId, academicYear])
+}
+
+model FeeTransaction {
+  id             String   @id @default(uuid())
+  receiptNumber  String   @unique
+  studentId      String
+  academicYear   String
+  startingTerm   Int      // 1, 2, or 3
+  amountPaid     Float
+  termFeeAmount  Float    @default(15000.00)
+  paymentMethod  String   @default("CASH") // CASH, TRANSFER, POS, OTHER
+  allocationJson String   // JSON array of term allocations
+  overheadCredit Float    @default(0.00)
+  notes          String?
+  recordedById   String?
+  recordedByName String?
+  createdAt      DateTime @default(now())
+
+  student        Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  recordedBy     User?    @relation("RecordedByTransactions", fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@index([studentId, academicYear])
+  @@index([receiptNumber])
+  @@index([createdAt])
 }
 
 model FeedbackTicket {

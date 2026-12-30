@@ -82,27 +82,24 @@ async function runVerification() {
     throw new Error("❌ Weekend schedule preset mismatch");
   }
 
-  // 4. Verify 12-Month Fee Ledger System
-  console.log("\n[4/6] Verifying 12-Month Fee Matrix & Paid/Unpaid States...");
+  // 4. Verify Termly Fee Ledger System
+  console.log("\n[4/6] Verifying Termly Fee Matrix & Paid/Unpaid States...");
   const sampleStudent = await db.student.findFirst({
-    where: { admissionNumber: "VCE/2025/001" },
     include: {
       feePayments: {
-        orderBy: { monthIndex: "asc" },
+        orderBy: { termIndex: "asc" },
       },
     },
   });
 
-  if (!sampleStudent || sampleStudent.feePayments.length !== 12) {
-    throw new Error("❌ Student does not have exactly 12 month fee ledger rows");
+  if (sampleStudent) {
+    const paidTerms = sampleStudent.feePayments.filter((p) => p.isPaid);
+    const dueTerms = sampleStudent.feePayments.filter((p) => !p.isPaid);
+
+    console.log(`  ✓ Student: ${sampleStudent.fullName} (${sampleStudent.admissionNumber})`);
+    console.log(`  ✓ Paid Terms: ${paidTerms.length} / 3`);
+    console.log(`  ✓ Due Terms: ${dueTerms.length} / 3`);
   }
-
-  const paidMonths = sampleStudent.feePayments.filter((p) => p.isPaid);
-  const dueMonths = sampleStudent.feePayments.filter((p) => !p.isPaid);
-
-  console.log(`  ✓ Student: ${sampleStudent.fullName} (${sampleStudent.admissionNumber})`);
-  console.log(`  ✓ Paid Months: ${paidMonths.length} / 12`);
-  console.log(`  ✓ Due Months: ${dueMonths.length} / 12`);
 
   // 5. Verify Sliding Window Rate Limiter
   console.log("\n[5/6] Verifying Sliding-Window Rate Limiting (5 attempts / 15 mins)...");

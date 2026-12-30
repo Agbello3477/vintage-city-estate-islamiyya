@@ -3,7 +3,7 @@ import JSZip from "jszip";
 import jsPDF from "jspdf";
 import { formatCurrency, formatDate, formatTime } from "@/lib/utils";
 
-// --- 12-MONTH FEE LEDGER EXPORT (EXCEL & CSV) ---
+// --- TERMLY FEE LEDGER EXPORT (EXCEL & CSV) ---
 
 export interface ExportFeeStudent {
   studentName: string;
@@ -12,8 +12,10 @@ export interface ExportFeeStudent {
   academicYear: string;
   parentName: string;
   parentPhone: string | null;
-  months: Array<{
-    monthIndex: number;
+  feeCredit?: number;
+  terms: Array<{
+    termIndex: number; // 1, 2, 3
+    totalDue: number;
     isPaid: boolean;
     amountPaid: number;
     paidAt: string | null;
@@ -22,26 +24,15 @@ export interface ExportFeeStudent {
 
 export function exportFeeLedgerToExcel(
   students: ExportFeeStudent[],
-  fileName = "MIWT_Islamiyya_12Month_Fee_Ledger"
+  fileName = "MIWT_Islamiyya_Termly_Fee_Ledger"
 ) {
-  const monthNames = [
-    "Month 1 (Sep)",
-    "Month 2 (Oct)",
-    "Month 3 (Nov)",
-    "Month 4 (Dec)",
-    "Month 5 (Jan)",
-    "Month 6 (Feb)",
-    "Month 7 (Mar)",
-    "Month 8 (Apr)",
-    "Month 9 (May)",
-    "Month 10 (Jun)",
-    "Month 11 (Jul)",
-    "Month 12 (Aug)",
-  ];
+  const termNames = ["1st Term", "2nd Term", "3rd Term"];
 
   const rows = students.map((s, idx) => {
-    const totalPaid = s.months.reduce((acc, m) => acc + (m.isPaid ? m.amountPaid : 0), 0);
-    const paidMonthsCount = s.months.filter((m) => m.isPaid).length;
+    const totalPaid = s.terms.reduce((acc, t) => acc + t.amountPaid, 0);
+    const totalDue = s.terms.reduce((acc, t) => acc + t.totalDue, 0);
+    const totalBalance = Math.max(0, totalDue - totalPaid);
+    const paidTermsCount = s.terms.filter((t) => t.isPaid).length;
 
     const rowObj: Record<string, any> = {
       "S/N": idx + 1,
@@ -52,49 +43,55 @@ export function exportFeeLedgerToExcel(
       "Phone Number": s.parentPhone || "N/A",
     };
 
-    // Add Month 1 to 12
-    monthNames.forEach((name, mIdx) => {
-      const monthData = s.months.find((m) => m.monthIndex === mIdx + 1);
-      rowObj[name] = monthData?.isPaid
-        ? `PAID (₦${monthData.amountPaid.toLocaleString()})`
-        : "DUE";
+    termNames.forEach((name, tIdx) => {
+      const termData = s.terms.find((t) => t.termIndex === tIdx + 1);
+      if (!termData || termData.amountPaid === 0) {
+        rowObj[name] = `DUE (₦${(termData?.totalDue ?? 15000).toLocaleString()})`;
+      } else if (termData.isPaid) {
+        rowObj[name] = `PAID (₦${termData.amountPaid.toLocaleString()})`;
+      } else {
+        const bal = Math.max(0, termData.totalDue - termData.amountPaid);
+        rowObj[name] = `PARTIAL (Paid ₦${termData.amountPaid.toLocaleString()} / Bal ₦${bal.toLocaleString()})`;
+      }
     });
 
-    rowObj["Total Paid (Months)"] = `${paidMonthsCount} / 12`;
-    rowObj["Total Amount (₦)"] = totalPaid;
+    rowObj["Cleared Terms"] = `${paidTermsCount} / 3`;
+    rowObj["Total Paid (₦)"] = totalPaid;
+    rowObj["Total Balance (₦)"] = totalBalance;
+    rowObj["Overhead Credit (₦)"] = s.feeCredit || 0;
 
     return rowObj;
   });
 
   const worksheet = XLSX.utils.json_to_sheet(rows);
 
-  // Set column widths
   worksheet["!cols"] = [
-    { wch: 5 },  // S/N
-    { wch: 22 }, // Student Name
-    { wch: 16 }, // Adm No
-    { wch: 16 }, // Class
-    { wch: 22 }, // Parent
-    { wch: 15 }, // Phone
-    ...Array(12).fill({ wch: 16 }),
-    { wch: 18 },
+    { wch: 5 },
+    { wch: 22 },
+    { wch: 16 },
+    { wch: 16 },
+    { wch: 22 },
+    { wch: 15 },
+    { wch: 26 },
+    { wch: 26 },
+    { wch: 26 },
+    { wch: 14 },
+    { wch: 16 },
+    { wch: 16 },
     { wch: 18 },
   ];
 
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "12-Month Fee Ledger");
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Termly Fee Ledger");
 
   XLSX.writeFile(workbook, `${fileName}_${new Date().toISOString().split("T")[0]}.xlsx`);
 }
 
 export function exportFeeLedgerToCSV(
   students: ExportFeeStudent[],
-  fileName = "MIWT_Islamiyya_Fee_Ledger"
+  fileName = "MIWT_Islamiyya_Termly_Fee_Ledger"
 ) {
-  const monthNames = [
-    "Month 1", "Month 2", "Month 3", "Month 4", "Month 5", "Month 6",
-    "Month 7", "Month 8", "Month 9", "Month 10", "Month 11", "Month 12",
-  ];
+  const termNames = ["1st Term", "2nd Term", "3rd Term"];
 
   const headers = [
     "S/N",
@@ -103,16 +100,20 @@ export function exportFeeLedgerToCSV(
     "Class",
     "Parent Name",
     "Parent Phone",
-    ...monthNames,
-    "Paid Months",
-    "Total Amount (NGN)",
+    ...termNames,
+    "Cleared Terms",
+    "Total Paid (NGN)",
+    "Total Balance (NGN)",
+    "Overhead Credit (NGN)",
   ];
 
   const csvRows = [headers.join(",")];
 
   students.forEach((s, idx) => {
-    const totalPaid = s.months.reduce((acc, m) => acc + (m.isPaid ? m.amountPaid : 0), 0);
-    const paidMonthsCount = s.months.filter((m) => m.isPaid).length;
+    const totalPaid = s.terms.reduce((acc, t) => acc + t.amountPaid, 0);
+    const totalDue = s.terms.reduce((acc, t) => acc + t.totalDue, 0);
+    const totalBalance = Math.max(0, totalDue - totalPaid);
+    const paidTermsCount = s.terms.filter((t) => t.isPaid).length;
 
     const row = [
       idx + 1,
@@ -121,12 +122,16 @@ export function exportFeeLedgerToCSV(
       `"${s.className}"`,
       `"${s.parentName.replace(/"/g, '""')}"`,
       `"${s.parentPhone || ""}"`,
-      ...monthNames.map((_, mIdx) => {
-        const m = s.months.find((item) => item.monthIndex === mIdx + 1);
-        return m?.isPaid ? `"PAID (₦${m.amountPaid})"` : '"DUE"';
+      ...termNames.map((_, tIdx) => {
+        const t = s.terms.find((item) => item.termIndex === tIdx + 1);
+        if (!t || t.amountPaid === 0) return `"DUE (₦${t?.totalDue ?? 15000})"`;
+        if (t.isPaid) return `"PAID (₦${t.amountPaid})"`;
+        return `"PARTIAL (Paid ₦${t.amountPaid} / Bal ₦${Math.max(0, t.totalDue - t.amountPaid)})"`;
       }),
-      `"${paidMonthsCount}/12"`,
+      `"${paidTermsCount}/3"`,
       totalPaid,
+      totalBalance,
+      s.feeCredit || 0,
     ];
     csvRows.push(row.join(","));
   });

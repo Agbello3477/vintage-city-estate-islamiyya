@@ -1,9 +1,12 @@
 import { requireRole } from "@/lib/rbac";
 import { db } from "@/lib/db";
-import { FeeLedgerMatrix, StudentFeeRow } from "@/components/fees/FeeLedgerMatrix";
+import { FeeLedgerMatrix } from "@/components/fees/FeeLedgerMatrix";
+import { formatStudentFeeRows } from "@/lib/fee-helpers";
 import { formatCurrency } from "@/lib/utils";
-import { Receipt, ShieldCheck, DollarSign, CheckCircle2, AlertCircle } from "lucide-react";
+import { Receipt, CheckCircle2, AlertCircle } from "lucide-react";
 import { StatCard } from "@/components/analytics/StatCard";
+
+export const dynamic = "force-dynamic";
 
 export default async function CommitteeFeesPage() {
   await requireRole(["COMMITTEE"]);
@@ -14,47 +17,27 @@ export default async function CommitteeFeesPage() {
       class: true,
       parent: true,
       feePayments: {
-        orderBy: { monthIndex: "asc" },
+        orderBy: { termIndex: "asc" },
+      },
+      feeTransactions: {
+        orderBy: { createdAt: "desc" },
       },
     },
   });
 
-  const formattedRows: StudentFeeRow[] = students.map((s) => {
-    const paymentMap = new Map(s.feePayments.map((p) => [p.monthIndex, p]));
-    const months = Array.from({ length: 12 }, (_, i) => {
-      const monthIndex = i + 1;
-      const payment = paymentMap.get(monthIndex);
-      return {
-        id: payment?.id,
-        monthIndex,
-        isPaid: payment?.isPaid ?? false,
-        amountPaid: payment?.amountPaid ?? (payment?.isPaid ? 5000 : 0),
-        paidAt: payment?.paidAt ? payment.paidAt.toISOString() : null,
-      };
-    });
-
-    return {
-      studentId: s.id,
-      studentName: s.fullName,
-      admissionNumber: s.admissionNumber,
-      className: s.class?.name || "Unassigned",
-      academicYear: s.class?.academicYear || "2025/2026",
-      parentName: s.parent?.fullName || "N/A",
-      parentPhone: s.parent?.phoneNumber || null,
-      months,
-    };
-  });
+  const formattedRows = formatStudentFeeRows(students);
 
   const totalPaidCount = formattedRows.reduce(
-    (acc, row) => acc + row.months.filter((m) => m.isPaid).length,
+    (acc, row) => acc + row.terms.filter((t) => t.isPaid).length,
     0
   );
   const totalDueCount = formattedRows.reduce(
-    (acc, row) => acc + row.months.filter((m) => !m.isPaid).length,
+    (acc, row) => acc + row.terms.filter((t) => !t.isPaid).length,
     0
   );
   const totalRevenue = formattedRows.reduce(
-    (acc, row) => acc + row.months.reduce((sum, m) => sum + (m.isPaid ? m.amountPaid : 0), 0),
+    (acc, row) =>
+      acc + row.terms.reduce((sum, t) => sum + t.amountPaid, 0) + (row.feeCredit || 0),
     0
   );
 
@@ -62,9 +45,9 @@ export default async function CommitteeFeesPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 bg-white rounded-2xl border border-slate-200 shadow-sm">
         <div>
-          <h2 className="text-xl font-bold text-slate-800">12-Month Master Fee Ledger</h2>
+          <h2 className="text-xl font-bold text-slate-800">Termly Master Fee Ledger & Receipts</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Full override authority and financial auditing for Madarasatul Islamiyya wa Tarbiyya
+            Termly tuition tracking with installment payments, multi-term overhead credit, and automatic receipts
           </p>
         </div>
       </div>
@@ -74,30 +57,30 @@ export default async function CommitteeFeesPage() {
         <StatCard
           title="Total Collected"
           value={formatCurrency(totalRevenue)}
-          subtitle="All confirmed student payments"
+          subtitle="Includes installments & overhead"
           icon={Receipt}
           variant="emerald"
         />
         <StatCard
-          title="Paid Month Badges"
+          title="Cleared Term Badges"
           value={totalPaidCount}
-          subtitle="Cleared green badges"
+          subtitle="Fully paid terms"
           icon={CheckCircle2}
           variant="sky"
         />
         <StatCard
-          title="Outstanding Due"
+          title="Pending / Partial Terms"
           value={totalDueCount}
-          subtitle="Red alert indicators"
+          subtitle="Terms with outstanding balance"
           icon={AlertCircle}
           variant="rose"
         />
       </div>
 
-      {/* Interactive Fee Ledger Matrix */}
       <FeeLedgerMatrix
         studentsData={formattedRows}
         canEdit={true}
+        canReset={true}
         currentAcademicYear="2025/2026"
       />
     </div>

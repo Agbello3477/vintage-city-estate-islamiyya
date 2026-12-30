@@ -1,6 +1,9 @@
 import { requireRole } from "@/lib/rbac";
 import { db } from "@/lib/db";
-import { FeeLedgerMatrix, StudentFeeRow } from "@/components/fees/FeeLedgerMatrix";
+import { FeeLedgerMatrix } from "@/components/fees/FeeLedgerMatrix";
+import { formatStudentFeeRows } from "@/lib/fee-helpers";
+
+export const dynamic = "force-dynamic";
 
 export default async function TeacherFeesPage() {
   const user = await requireRole(["TEACHER", "COMMITTEE"]);
@@ -15,7 +18,10 @@ export default async function TeacherFeesPage() {
         include: {
           parent: true,
           feePayments: {
-            orderBy: { monthIndex: "asc" },
+            orderBy: { termIndex: "asc" },
+          },
+          feeTransactions: {
+            orderBy: { createdAt: "desc" },
           },
         },
       },
@@ -30,44 +36,21 @@ export default async function TeacherFeesPage() {
     }))
   );
 
-  const formattedRows: StudentFeeRow[] = rawStudents.map((s) => {
-    const paymentMap = new Map(s.feePayments.map((p) => [p.monthIndex, p]));
-    const months = Array.from({ length: 12 }, (_, i) => {
-      const monthIndex = i + 1;
-      const payment = paymentMap.get(monthIndex);
-      return {
-        id: payment?.id,
-        monthIndex,
-        isPaid: payment?.isPaid ?? false,
-        amountPaid: payment?.amountPaid ?? (payment?.isPaid ? 5000 : 0),
-        paidAt: payment?.paidAt ? payment.paidAt.toISOString() : null,
-      };
-    });
-
-    return {
-      studentId: s.id,
-      studentName: s.fullName,
-      admissionNumber: s.admissionNumber,
-      className: s.className,
-      academicYear: s.academicYear || "2025/2026",
-      parentName: s.parent?.fullName || "N/A",
-      parentPhone: s.parent?.phoneNumber || null,
-      months,
-    };
-  });
+  const formattedRows = formatStudentFeeRows(rawStudents);
 
   return (
     <div className="space-y-6">
       <div className="p-5 bg-white rounded-2xl border border-slate-200 shadow-sm">
-        <h2 className="text-xl font-bold text-slate-800">Class Fee Ledger & Verification</h2>
+        <h2 className="text-xl font-bold text-slate-800">Class Termly Fee Ledger & Receipts</h2>
         <p className="text-xs text-slate-500 mt-0.5">
-          Mark student monthly fees as Paid or Due with mandatory audit log recording
+          Record full, installment, or multi-term payments with automatic receipt generation
         </p>
       </div>
 
       <FeeLedgerMatrix
         studentsData={formattedRows}
         canEdit={true}
+        canReset={user.role === "COMMITTEE"}
         currentAcademicYear="2025/2026"
       />
     </div>
