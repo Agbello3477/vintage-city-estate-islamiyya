@@ -5,6 +5,7 @@ import {
   createUserAction,
   toggleUserStatusAction,
   assignChildrenToParentAction,
+  adminResetPasswordAction,
 } from "@/lib/actions";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -24,6 +25,9 @@ import {
   Search,
   Phone,
   Mail,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -81,6 +85,14 @@ export function UserManagementClient({
 
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+
+  // Reset Password Modal State
+  const [resetModal, setResetModal] = useState<{
+    isOpen: boolean;
+    user?: UserItem;
+  }>({ isOpen: false });
+  const [resetPasswordInput, setResetPasswordInput] = useState("");
+  const [showResetPwd, setShowResetPwd] = useState(false);
 
   const filteredUsers = initialUsers.filter((u) => {
     if (roleFilter !== "ALL" && u.role !== roleFilter) return false;
@@ -195,6 +207,37 @@ export function UserManagementClient({
         }
       } catch (err: any) {
         toast.error(err.message || "Failed to assign children");
+      }
+    });
+  };
+
+  const handleResetPasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetModal.user) return;
+    if (resetPasswordInput.length < 6) {
+      toast.error("Temporary password must be at least 6 characters.");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("userId", resetModal.user.id);
+    formData.append("newPassword", resetPasswordInput);
+
+    startTransition(async () => {
+      try {
+        const res = await adminResetPasswordAction(formData);
+        if (res.error) {
+          toast.error(res.error);
+        } else {
+          toast.success(
+            `Password reset for ${resetModal.user!.fullName}. They will be prompted to set a new password on next login.`
+          );
+          setResetPasswordInput("");
+          setShowResetPwd(false);
+          setResetModal({ isOpen: false });
+        }
+      } catch (err: any) {
+        toast.error(err.message || "Failed to reset password");
       }
     });
   };
@@ -322,7 +365,7 @@ export function UserManagementClient({
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-100">
                 {u.role === "PARENT" && (
                   <Button
                     onClick={() => handleOpenAssignModal(u)}
@@ -332,6 +375,22 @@ export function UserManagementClient({
                   >
                     <UserCheck className="w-3.5 h-3.5" />
                     <span>Assign Children ({linkedChildren.length})</span>
+                  </Button>
+                )}
+
+                {(u.role === "PARENT" || u.role === "TEACHER") && (
+                  <Button
+                    onClick={() => {
+                      setResetPasswordInput("");
+                      setShowResetPwd(false);
+                      setResetModal({ isOpen: true, user: u });
+                    }}
+                    variant="outline"
+                    size="sm"
+                    className="text-xs py-1 px-2.5 text-amber-800 border-amber-200 hover:bg-amber-50"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>Reset Password</span>
                   </Button>
                 )}
 
@@ -442,6 +501,23 @@ export function UserManagementClient({
                         </Button>
                       )}
 
+                      {(u.role === "PARENT" || u.role === "TEACHER") && (
+                        <Button
+                          onClick={() => {
+                            setResetPasswordInput("");
+                            setShowResetPwd(false);
+                            setResetModal({ isOpen: true, user: u });
+                          }}
+                          variant="outline"
+                          size="sm"
+                          className="py-1 px-2.5 text-[11px] text-amber-800 border-amber-200 hover:bg-amber-50"
+                          title="Reset user password"
+                        >
+                          <KeyRound className="w-3.5 h-3.5" />
+                          <span>Reset Password</span>
+                        </Button>
+                      )}
+
                       <Button
                         onClick={() => handleToggleStatus(u.id, u.isActive)}
                         variant={u.isActive ? "outline" : "secondary"}
@@ -471,6 +547,63 @@ export function UserManagementClient({
           pageSizeOptions={[10, 25, 50, 100]}
         />
       )}
+
+      {/* Admin Reset Password Modal */}
+      <Modal
+        isOpen={resetModal.isOpen}
+        onClose={() => setResetModal({ isOpen: false })}
+        title="Reset User Password"
+        subtitle={
+          resetModal.user
+            ? `Set a new temporary password for ${resetModal.user.fullName} (${resetModal.user.role})`
+            : ""
+        }
+        maxWidth="sm"
+      >
+        <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              New Temporary Password
+            </label>
+            <div className="relative">
+              <input
+                type={showResetPwd ? "text" : "password"}
+                required
+                minLength={6}
+                placeholder="Minimum 6 characters"
+                value={resetPasswordInput}
+                onChange={(e) => setResetPasswordInput(e.target.value)}
+                className="w-full text-sm px-3 pr-10 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowResetPwd((prev) => !prev)}
+                aria-label={showResetPwd ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                {showResetPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1.5">
+              The user will be required to change this temporary password on their next login.
+            </p>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setResetModal({ isOpen: false })}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={isPending}>
+              <KeyRound className="w-4 h-4" />
+              <span>Reset Password</span>
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Assign Children to Parent Modal */}
       <Modal

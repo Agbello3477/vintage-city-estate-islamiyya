@@ -248,6 +248,7 @@ export async function createUserAction(formData: FormData) {
       passwordHash,
       role: rawData.role,
       isActive: true,
+      mustChangePassword: true,
     },
   });
 
@@ -285,6 +286,97 @@ export async function toggleUserStatusAction(userId: string, currentStatus: bool
   revalidatePath("/committee/users");
   revalidatePath("/committee/students");
   revalidatePath("/teacher/students");
+  return { success: true };
+}
+
+export async function changeOwnPasswordAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) {
+    return { error: "Unauthorized: Please sign in first." };
+  }
+
+  const newPassword = formData.get("newPassword")?.toString() || "";
+  const confirmPassword = formData.get("confirmPassword")?.toString() || "";
+
+  if (newPassword.length < 6) {
+    return { error: "New password must be at least 6 characters long." };
+  }
+  if (newPassword !== confirmPassword) {
+    return { error: "Passwords do not match." };
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  await db.user.update({
+    where: { id: session.id },
+    data: {
+      passwordHash,
+      mustChangePassword: false,
+    },
+  });
+
+  await recordAuditLog({
+    userId: session.id,
+    userName: session.fullName,
+    userRole: session.role,
+    action: "USER_PASSWORD_CHANGED",
+    entityType: "USER",
+    entityId: session.id,
+    details: `${session.fullName} changed their password from the default/temporary password.`,
+  });
+
+  revalidatePath("/", "layout");
+  return { success: true };
+}
+
+export async function adminResetPasswordAction(formData: FormData) {
+  const session = await getSession();
+  if (!session || session.role !== "COMMITTEE") {
+    return { error: "Unauthorized: Super Admin access required." };
+  }
+
+  const userId = formData.get("userId")?.toString() || "";
+  const newPassword = formData.get("newPassword")?.toString() || "";
+
+  if (!userId) {
+    return { error: "User ID is required." };
+  }
+  if (newPassword.length < 6) {
+    return { error: "Temporary password must be at least 6 characters long." };
+  }
+
+  const targetUser = await db.user.findUnique({
+    where: { id: userId },
+    select: { id: true, fullName: true, role: true },
+  });
+
+  if (!targetUser) {
+    return { error: "User account not found." };
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+  await db.user.update({
+    where: { id: userId },
+    data: {
+      passwordHash,
+      mustChangePassword: true,
+    },
+  });
+
+  await recordAuditLog({
+    action: "ADMIN_PASSWORD_RESET",
+    entityType: "USER",
+    entityId: userId,
+    details: `${session.fullName} reset the password for ${targetUser.fullName} (${targetUser.role}). User will be required to change password at next login.`,
+  });
+
+  await createNotification({
+    userId,
+    title: "🔐 Password Reset by Admin",
+    message: `Your account password was reset by ${session.fullName}. Please change it upon your next login.`,
+    type: "SYSTEM",
+  });
+
+  revalidatePath("/committee/users");
   return { success: true };
 }
 

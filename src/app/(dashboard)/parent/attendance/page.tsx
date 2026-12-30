@@ -29,7 +29,7 @@ export default async function ParentAttendancePage() {
       studentId: c.id,
       studentName: c.fullName,
       admissionNumber: c.admissionNumber,
-      className: c.class.name,
+      className: c.class?.name || "Unassigned",
       totalSessions,
       presentCount,
       lateCount,

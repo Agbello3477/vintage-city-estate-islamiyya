@@ -89,7 +89,7 @@ export default async function ParentDashboardPage() {
                   <div>
                     <h3 className="font-bold text-slate-900 text-lg leading-tight">{child.fullName}</h3>
                     <p className="text-xs text-slate-400 font-mono mt-0.5">
-                      Adm: {child.admissionNumber} &bull; <strong className="text-emerald-800">{child.class.name}</strong>
+                      Adm: {child.admissionNumber} &bull; <strong className="text-emerald-800">{child.class?.name || "Unassigned"}</strong>
                     </p>
                   </div>
                 </div>

@@ -1,8 +1,10 @@
 import { requireAuth } from "@/lib/rbac";
+import { db } from "@/lib/db";
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { SessionTimeoutGuard } from "@/components/auth/SessionTimeoutGuard";
+import { ForcePasswordChangeModal } from "@/components/auth/ForcePasswordChangeModal";
 
 export default async function DashboardLayout({
   children,
@@ -10,10 +12,17 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const user = await requireAuth();
+  const dbUser = await db.user.findUnique({
+    where: { id: user.id },
+    select: { mustChangePassword: true },
+  });
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       <SessionTimeoutGuard />
+      {dbUser?.mustChangePassword && (
+        <ForcePasswordChangeModal userName={user.fullName} />
+      )}
       <Navbar user={user} />
       <div className="flex-1 flex max-w-7xl w-full mx-auto pb-16 md:pb-0">
         <Sidebar user={user} />
