@@ -5,11 +5,13 @@ import { FeeLedgerMatrix, StudentFeeRow } from "@/components/fees/FeeLedgerMatri
 export default async function TeacherFeesPage() {
   const user = await requireRole(["TEACHER", "COMMITTEE"]);
 
-  // Fetch assigned classes, or fallback to all students if none assigned
+  // Fetch only assigned classes for teachers (all classes for Committee)
   const assignedClasses = await db.class.findMany({
     where: user.role === "COMMITTEE" ? {} : { teacherId: user.id },
+    orderBy: { name: "asc" },
     include: {
       students: {
+        orderBy: { fullName: "asc" },
         include: {
           parent: true,
           feePayments: {
@@ -20,31 +22,13 @@ export default async function TeacherFeesPage() {
     },
   });
 
-  let rawStudents = assignedClasses.flatMap((c) =>
+  const rawStudents = assignedClasses.flatMap((c) =>
     c.students.map((s) => ({
       ...s,
       className: c.name,
       academicYear: c.academicYear,
     }))
   );
-
-  if (rawStudents.length === 0) {
-    const allStudents = await db.student.findMany({
-      orderBy: { fullName: "asc" },
-      include: {
-        class: true,
-        parent: true,
-        feePayments: {
-          orderBy: { monthIndex: "asc" },
-        },
-      },
-    });
-    rawStudents = allStudents.map((s) => ({
-      ...s,
-      className: s.class?.name || "Unassigned",
-      academicYear: s.class?.academicYear || "2025/2026",
-    }));
-  }
 
   const formattedRows: StudentFeeRow[] = rawStudents.map((s) => {
     const paymentMap = new Map(s.feePayments.map((p) => [p.monthIndex, p]));

@@ -368,6 +368,28 @@ export async function updateClassAction(formData: FormData) {
   return { success: true, updatedClass };
 }
 
+// --- TEACHER CLASS OWNERSHIP HELPERS ---
+
+async function isAuthorizedForClass(userId: string, role: string, classId: string): Promise<boolean> {
+  if (role === "COMMITTEE") return true;
+  if (role !== "TEACHER") return false;
+  const cls = await db.class.findUnique({
+    where: { id: classId },
+    select: { teacherId: true },
+  });
+  return cls?.teacherId === userId;
+}
+
+async function isAuthorizedForStudent(userId: string, role: string, studentId: string): Promise<boolean> {
+  if (role === "COMMITTEE") return true;
+  if (role !== "TEACHER") return false;
+  const student = await db.student.findUnique({
+    where: { id: studentId },
+    select: { class: { select: { teacherId: true } } },
+  });
+  return student?.class?.teacherId === userId;
+}
+
 // --- STUDENT ENROLLMENT ACTIONS ---
 
 export async function enrollStudentAction(formData: FormData) {
@@ -395,6 +417,10 @@ export async function enrollStudentAction(formData: FormData) {
   const validation = studentEnrollSchema.safeParse(rawData);
   if (!validation.success) {
     return { error: validation.error.errors[0]?.message };
+  }
+
+  if (!(await isAuthorizedForClass(session.id, session.role, rawData.classId))) {
+    return { error: "Unauthorized: You can only enroll students into your assigned classes." };
   }
 
   const existing = await db.student.findUnique({
@@ -525,6 +551,13 @@ export async function updateStudentAction(formData: FormData) {
     return { error: "Required fields missing." };
   }
 
+  if (
+    !(await isAuthorizedForStudent(session.id, session.role, studentId)) ||
+    !(await isAuthorizedForClass(session.id, session.role, classId))
+  ) {
+    return { error: "Unauthorized: You can only manage students in your assigned classes." };
+  }
+
   const updated = await db.student.update({
     where: { id: studentId },
     data: {
@@ -571,6 +604,10 @@ export async function markSingleAttendanceAction(data: {
   const session = await getSession();
   if (!session || (session.role !== "COMMITTEE" && session.role !== "TEACHER")) {
     return { error: "Unauthorized." };
+  }
+
+  if (!(await isAuthorizedForClass(session.id, session.role, data.classId))) {
+    return { error: "Unauthorized: You can only mark attendance for your assigned classes." };
   }
 
   const now = new Date();
@@ -747,6 +784,10 @@ export async function batchSaveAttendanceAction(params: {
     return { error: "Unauthorized." };
   }
 
+  if (!(await isAuthorizedForClass(session.id, session.role, params.classId))) {
+    return { error: "Unauthorized: You can only save attendance for your assigned classes." };
+  }
+
   for (const item of params.records) {
     const checkIn = item.checkInTime ? new Date(item.checkInTime) : null;
     const checkOut = item.checkOutTime ? new Date(item.checkOutTime) : null;
@@ -825,6 +866,10 @@ export async function createAcademicRecordAction(formData: FormData) {
     return { error: validation.error.errors[0]?.message };
   }
 
+  if (!(await isAuthorizedForClass(session.id, session.role, rawData.classId))) {
+    return { error: "Unauthorized: You can only record grades for your assigned classes." };
+  }
+
   const record = await db.academicRecord.create({
     data: {
       studentId: rawData.studentId,
@@ -890,6 +935,10 @@ export async function toggleFeePaymentAction(data: {
 
   if (!student) {
     return { error: "Student record not found." };
+  }
+
+  if (session.role === "TEACHER" && student.class?.teacherId !== session.id) {
+    return { error: "Unauthorized: You can only update fees for students in your assigned classes." };
   }
 
   const academicYear =
@@ -1103,6 +1152,10 @@ export async function saveTahfizProgressAction(data: {
     return { error: "Unauthorized: Only Ustadhs and Committee can assess Tahfiz progress." };
   }
 
+  if (!(await isAuthorizedForStudent(session.id, session.role, data.studentId))) {
+    return { error: "Unauthorized: You can only evaluate Tahfiz for students in your assigned classes." };
+  }
+
   const existing = await db.tahfizProgress.findFirst({
     where: {
       studentId: data.studentId,
@@ -1185,6 +1238,16 @@ export async function deleteTahfizProgressAction(id: string) {
   const session = await getSession();
   if (!session || (session.role !== "COMMITTEE" && session.role !== "TEACHER")) {
     return { error: "Unauthorized." };
+  }
+
+  if (session.role === "TEACHER") {
+    const existing = await db.tahfizProgress.findUnique({
+      where: { id },
+      select: { studentId: true },
+    });
+    if (!existing || !(await isAuthorizedForStudent(session.id, session.role, existing.studentId))) {
+      return { error: "Unauthorized: You can only modify Tahfiz records for your assigned classes." };
+    }
   }
 
   await db.tahfizProgress.delete({
